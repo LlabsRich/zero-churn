@@ -1,0 +1,2769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MISSION: ZERO CHURN | CLASSIFIED</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&family=Special+Elite&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   CSS CUSTOM PROPERTIES
+   ═══════════════════════════════════════════ */
+:root {
+  --bg-black: #0a0a0a;
+  --bg-panel: #1a1a2e;
+  --bg-panel-alt: #16213e;
+  --text-primary: #e0e0e0;
+  --text-dim: #8899aa;
+  --accent-red: #c0392b;
+  --accent-red-glow: #e74c3c;
+  --accent-green: #27ae60;
+  --accent-green-glow: #2ecc71;
+  --accent-amber: #f39c12;
+  --border-color: #2c3e50;
+  --font-terminal: 'Share Tech Mono', 'Courier New', monospace;
+  --font-retro: 'VT323', monospace;
+  --font-stamp: 'Special Elite', cursive;
+  --font-body: 'Inter', -apple-system, sans-serif;
+}
+
+/* ═══════════════════════════════════════════
+   GLOBAL RESET & BASE
+   ═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  font-size: 20px;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  scrollbar-color: var(--accent-red) var(--bg-black);
+}
+
+body {
+  background: var(--bg-black);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 0; }
+::-webkit-scrollbar-track { background: var(--bg-black); }
+::-webkit-scrollbar-thumb { background: var(--accent-red); border-radius: 3px; }
+
+/* ═══════════════════════════════════════════
+   NOISE & CRT OVERLAYS
+   ═══════════════════════════════════════════ */
+#scanlines {
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.08) 2px,
+    rgba(0, 0, 0, 0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 10000;
+}
+
+#crt-flicker {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  animation: crtFlicker 4s infinite;
+}
+
+@keyframes crtFlicker {
+  0%, 100% { opacity: 0; }
+  3% { opacity: 0.015; background: rgba(255,255,255,0.015); }
+  6% { opacity: 0; }
+  42% { opacity: 0.01; background: rgba(255,255,255,0.01); }
+  44% { opacity: 0; }
+  87% { opacity: 0.02; background: rgba(255,255,255,0.02); }
+  89% { opacity: 0; }
+}
+
+#noise-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+/* ═══════════════════════════════════════════
+   BOOT SEQUENCE
+   ═══════════════════════════════════════════ */
+#boot-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.8s ease;
+}
+
+#boot-overlay.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#boot-terminal {
+  font-family: var(--font-retro);
+  font-size: 1.6rem;
+  color: var(--accent-green);
+  text-align: left;
+  max-width: 600px;
+  width: 90%;
+  text-shadow: 0 0 10px rgba(39, 174, 96, 0.5);
+}
+
+.boot-line {
+  margin-bottom: 0.5em;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.boot-line.active {
+  opacity: 1;
+}
+
+.boot-line.verified {
+  color: var(--accent-green-glow);
+  text-shadow: 0 0 20px rgba(46, 204, 113, 0.8);
+}
+
+.boot-cursor {
+  display: inline-block;
+  animation: cursorBlink 0.6s step-end infinite;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+#boot-scanline {
+  position: fixed;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(39, 174, 96, 0.3),
+    rgba(39, 174, 96, 0.8),
+    rgba(39, 174, 96, 0.3),
+    transparent
+  );
+  z-index: 20001;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0 30px rgba(39, 174, 96, 0.5);
+}
+
+#boot-scanline.sweep {
+  opacity: 1;
+  animation: scanSweep 1.2s ease-in-out forwards;
+}
+
+@keyframes scanSweep {
+  from { top: -4px; }
+  to { top: 100vh; }
+}
+
+#skip-btn {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 20002;
+  font-family: var(--font-terminal);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border-color);
+  padding: 0.5em 1.2em;
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  transition: all 0.3s ease;
+}
+
+#skip-btn:hover {
+  color: var(--accent-red);
+  border-color: var(--accent-red);
+}
+
+/* ═══════════════════════════════════════════
+   CLASSIFIED STAMPS
+   ═══════════════════════════════════════════ */
+.stamp {
+  font-family: var(--font-stamp);
+  color: var(--accent-red);
+  border: 3px double var(--accent-red);
+  padding: 0.2em 0.7em;
+  text-transform: uppercase;
+  position: absolute;
+  pointer-events: none;
+  letter-spacing: 0.15em;
+  font-size: 1.1rem;
+  opacity: 0;
+  filter: blur(0.2px);
+  transition: opacity 0.6s ease;
+}
+
+.stamp.visible { opacity: 0.55; }
+
+.stamp-1 { top: 1.5rem; right: 3rem; transform: rotate(-8deg); }
+.stamp-2 { top: 3rem; left: 2rem; transform: rotate(5deg); font-size: 0.9rem; }
+.stamp-3 { bottom: 4rem; right: 5rem; transform: rotate(-14deg); }
+
+/* ═══════════════════════════════════════════
+   STICKY NAV
+   ═══════════════════════════════════════════ */
+#mission-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9000;
+  background: linear-gradient(180deg, rgba(10,10,10,0.98) 0%, rgba(10,10,10,0.92) 100%);
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(10px);
+  transform: translateY(-100%);
+  transition: transform 0.5s ease;
+}
+
+#mission-nav.visible {
+  transform: translateY(0);
+}
+
+.nav-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+  height: 52px;
+}
+
+.nav-file-ref {
+  font-family: var(--font-terminal);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.nav-file-ref .imf-badge {
+  color: var(--accent-red);
+  font-weight: 700;
+  border: 1px solid var(--accent-red);
+  padding: 0.15em 0.5em;
+  font-size: 0.65rem;
+}
+
+.nav-tabs {
+  display: flex;
+  gap: 0;
+  list-style: none;
+}
+
+.nav-tabs li a {
+  font-family: var(--font-terminal);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-decoration: none;
+  padding: 0.9rem 1.2rem;
+  display: block;
+  letter-spacing: 0.1em;
+  border-bottom: 2px solid transparent;
+  transition: all 0.3s ease;
+}
+
+.nav-tabs li a:hover,
+.nav-tabs li a.active {
+  color: var(--accent-red);
+  border-bottom-color: var(--accent-red);
+}
+
+/* ═══════════════════════════════════════════
+   MAIN CONTENT WRAPPER
+   ═══════════════════════════════════════════ */
+#main-content {
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+#main-content.visible {
+  opacity: 1;
+}
+
+.section {
+  padding: 6rem 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  position: relative;
+}
+
+.section-label {
+  font-family: var(--font-terminal);
+  font-size: 0.7rem;
+  color: var(--accent-red);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  opacity: 0.7;
+}
+
+.section-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-color), transparent);
+  margin: 0 auto;
+}
+
+/* ═══════════════════════════════════════════
+   AUDIO TOGGLE
+   ═══════════════════════════════════════════ */
+#audio-toggle {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 9500;
+}
+
+#audio-btn {
+  font-family: var(--font-terminal);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  background: rgba(10, 10, 10, 0.9);
+  border: 1px solid var(--border-color);
+  padding: 0.5em 1em;
+  cursor: pointer;
+  letter-spacing: 0.08em;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(5px);
+}
+
+#audio-btn:hover {
+  border-color: var(--accent-red);
+  color: var(--text-primary);
+}
+
+#audio-btn.playing {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+/* ═══════════════════════════════════════════
+   SECTION 1: MISSION HEADER
+   ═══════════════════════════════════════════ */
+#mission-header {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-top: 4rem;
+}
+
+.mission-title {
+  font-family: var(--font-terminal);
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  color: var(--text-dim);
+  letter-spacing: 0.2em;
+  margin-bottom: 1rem;
+  text-transform: uppercase;
+}
+
+.mission-objective {
+  font-family: var(--font-retro);
+  font-size: clamp(2rem, 5vw, 3.8rem);
+  color: var(--accent-red);
+  letter-spacing: 0.08em;
+  margin-bottom: 3rem;
+  text-shadow: 0 0 30px rgba(192, 57, 43, 0.4);
+  line-height: 1.2;
+}
+
+.counters-row {
+  display: flex;
+  gap: 3rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.counter-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  padding: 2rem 3rem;
+  min-width: 260px;
+  position: relative;
+  overflow: hidden;
+}
+
+.counter-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent-red);
+}
+
+.counter-box.green::before {
+  background: var(--accent-green);
+}
+
+.counter-box.amber::before {
+  background: var(--accent-amber);
+}
+
+.counter-label {
+  font-family: var(--font-terminal);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.counter-value {
+  font-family: var(--font-retro);
+  font-size: 3.5rem;
+  line-height: 1;
+  transition: color 0.3s ease;
+}
+
+.counter-value.danger {
+  color: var(--accent-red);
+  text-shadow: 0 0 20px rgba(192, 57, 43, 0.5);
+  animation: dangerPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes dangerPulse {
+  0%, 100% { text-shadow: 0 0 20px rgba(192, 57, 43, 0.3); }
+  50% { text-shadow: 0 0 40px rgba(192, 57, 43, 0.7); }
+}
+
+.counter-value.success { color: var(--accent-green); }
+
+.countdown-value {
+  font-family: var(--font-retro);
+  font-size: 2.8rem;
+  color: var(--accent-amber);
+  letter-spacing: 0.05em;
+}
+
+.countdown-unit {
+  font-family: var(--font-terminal);
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+}
+
+/* ═══════════════════════════════════════════
+   SECTION 2: INTEL DASHBOARD
+   ═══════════════════════════════════════════ */
+#intel {
+  padding-top: 8rem;
+}
+
+.intel-heading {
+  font-family: var(--font-terminal);
+  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: 0.15em;
+  margin-bottom: 3rem;
+}
+
+.intel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+@media (max-width: 900px) {
+  .intel-grid { grid-template-columns: 1fr; }
+}
+
+.intel-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.intel-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 100%;
+}
+
+.intel-panel.red::before { background: var(--accent-red); }
+.intel-panel.amber::before { background: var(--accent-amber); }
+.intel-panel.blue::before { background: #3498db; }
+
+.intel-panel-title {
+  font-family: var(--font-terminal);
+  font-size: 0.8rem;
+  color: var(--accent-red);
+  letter-spacing: 0.2em;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.intel-item {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--border-color);
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: all 0.5s ease;
+  line-height: 1.5;
+}
+
+.intel-item.revealed {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Intercepted comms */
+.intercepted-comm {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-amber);
+  padding: 1rem 1.2rem;
+  margin-bottom: 1rem;
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  position: relative;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.6s ease;
+}
+
+.intercepted-comm.revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.intercepted-comm::before {
+  content: 'INTERCEPTED';
+  font-family: var(--font-terminal);
+  font-style: normal;
+  font-size: 0.55rem;
+  color: var(--accent-amber);
+  letter-spacing: 0.15em;
+  position: absolute;
+  top: -0.5em;
+  left: 1rem;
+  background: var(--bg-panel);
+  padding: 0 0.5em;
+}
+
+.redacted {
+  background: var(--text-dim);
+  color: var(--text-dim);
+  padding: 0 0.3em;
+  user-select: none;
+  border-radius: 1px;
+}
+
+/* ═══════════════════════════════════════════
+   SECTION 3: BATTLE PLAN
+   ═══════════════════════════════════════════ */
+#battle-plan {
+  padding-top: 8rem;
+}
+
+.battleplan-heading {
+  font-family: var(--font-terminal);
+  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: 0.15em;
+  margin-bottom: 1rem;
+}
+
+.battleplan-sub {
+  font-family: var(--font-terminal);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-align: center;
+  letter-spacing: 0.1em;
+  margin-bottom: 4rem;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 60px;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 24px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, var(--accent-red), var(--accent-amber), var(--accent-green));
+}
+
+.phase-node {
+  position: relative;
+  margin-bottom: 2rem;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.6s ease;
+}
+
+.phase-node.revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.phase-dot {
+  position: absolute;
+  left: -42px;
+  top: 1.8rem;
+  width: 16px;
+  height: 16px;
+  background: var(--bg-black);
+  border: 2px solid var(--accent-red);
+  border-radius: 50%;
+  z-index: 2;
+  transition: all 0.3s ease;
+}
+
+.phase-node.active .phase-dot {
+  background: var(--accent-red);
+  box-shadow: 0 0 15px rgba(192, 57, 43, 0.6);
+}
+
+.phase-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.phase-card:hover {
+  border-color: var(--accent-red);
+  box-shadow: 0 0 20px rgba(192, 57, 43, 0.1);
+}
+
+.phase-card.active {
+  border-color: var(--accent-red);
+}
+
+.phase-header {
+  padding: 1.5rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phase-number {
+  font-family: var(--font-retro);
+  font-size: 2rem;
+  color: var(--accent-red);
+  margin-right: 1.5rem;
+  min-width: 2.5rem;
+}
+
+.phase-info { flex: 1; }
+
+.phase-name {
+  font-family: var(--font-terminal);
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.phase-timeline-label {
+  font-family: var(--font-terminal);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  margin-top: 0.2rem;
+}
+
+.phase-metric-tag {
+  font-family: var(--font-terminal);
+  font-size: 0.6rem;
+  color: var(--accent-green);
+  background: rgba(39, 174, 96, 0.1);
+  border: 1px solid rgba(39, 174, 96, 0.3);
+  padding: 0.3em 0.8em;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.phase-expand-icon {
+  font-family: var(--font-retro);
+  font-size: 1.5rem;
+  color: var(--text-dim);
+  transition: transform 0.3s ease;
+  margin-left: 1rem;
+}
+
+.phase-card.active .phase-expand-icon {
+  transform: rotate(45deg);
+  color: var(--accent-red);
+}
+
+.phase-detail {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.5s ease;
+}
+
+.phase-card.active .phase-detail {
+  max-height: 900px;
+}
+
+.phase-detail-inner {
+  padding: 0 2rem 2rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+@media (max-width: 800px) {
+  .phase-detail-inner { grid-template-columns: 1fr; }
+}
+
+.phase-content h4 {
+  font-family: var(--font-terminal);
+  font-size: 0.75rem;
+  color: var(--accent-red);
+  letter-spacing: 0.15em;
+  margin-bottom: 1rem;
+}
+
+.phase-content ul {
+  list-style: none;
+  padding: 0;
+}
+
+.phase-content li {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  padding: 0.4rem 0;
+  padding-left: 1.2rem;
+  position: relative;
+  line-height: 1.5;
+}
+
+.phase-content li::before {
+  content: '>';
+  position: absolute;
+  left: 0;
+  color: var(--accent-red);
+  font-family: var(--font-terminal);
+}
+
+.phase-visual {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Phase 1: Triage Grid */
+.triage-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  width: 100%;
+  padding: 1rem;
+}
+
+.triage-cell {
+  aspect-ratio: 1;
+  background: #333;
+  border-radius: 2px;
+  transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+.triage-cell.t1 { background: var(--accent-red); box-shadow: 0 0 6px rgba(192,57,43,0.5); }
+.triage-cell.t2 { background: var(--accent-amber); box-shadow: 0 0 6px rgba(243,156,18,0.3); }
+.triage-cell.t3 { background: #3498db; box-shadow: 0 0 6px rgba(52,152,219,0.3); }
+.triage-cell.t4 { background: var(--accent-green); box-shadow: 0 0 6px rgba(39,174,96,0.3); }
+
+.activate-btn {
+  position: absolute;
+  bottom: 0.8rem;
+  right: 0.8rem;
+  font-family: var(--font-terminal);
+  font-size: 0.65rem;
+  color: var(--accent-red);
+  background: rgba(0,0,0,0.8);
+  border: 1px solid var(--accent-red);
+  padding: 0.4em 1em;
+  cursor: pointer;
+  letter-spacing: 0.15em;
+  z-index: 5;
+  transition: all 0.3s ease;
+}
+
+.activate-btn:hover {
+  background: var(--accent-red);
+  color: #fff;
+}
+
+/* Phase 2: Radar */
+.radar-container {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  position: relative;
+}
+
+.radar-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Phase 3: Network */
+.network-svg {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+}
+
+.network-node {
+  transition: all 0.8s ease;
+}
+
+.network-link {
+  stroke: var(--accent-green);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.network-link.visible { opacity: 0.6; }
+
+.network-label {
+  font-family: var(--font-terminal);
+  font-size: 9px;
+  fill: var(--text-dim);
+  text-anchor: middle;
+}
+
+/* Phase 4: UK Map */
+.map-container {
+  width: 100%;
+  height: 100%;
+  min-height: 250px;
+  position: relative;
+}
+
+.map-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.email-dot {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.email-dot.visible {
+  opacity: 1;
+}
+
+/* Phase 5: Pipeline */
+.pipeline-svg {
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+}
+
+.pipeline-gate {
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: center top;
+}
+
+.pipeline-gate.closed {
+  transform: scaleY(1);
+}
+
+/* Phase 6: Dashboard Charts */
+.mini-dashboard {
+  width: 100%;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+}
+
+.mini-chart {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-color);
+  padding: 0.8rem;
+  text-align: center;
+}
+
+.mini-chart-label {
+  font-family: var(--font-terminal);
+  font-size: 0.55rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  margin-bottom: 0.5rem;
+}
+
+.chart-bar-container {
+  height: 100px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+
+.chart-bar {
+  width: 20px;
+  background: var(--accent-red);
+  border-radius: 2px 2px 0 0;
+  transition: height 1.5s ease, background 1.5s ease;
+}
+
+.chart-bar.target {
+  background: var(--accent-green);
+}
+
+.chart-bar-value {
+  font-family: var(--font-retro);
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  margin-top: 0.3rem;
+}
+
+/* ═══════════════════════════════════════════
+   SECTION 4: SCOREBOARD
+   ═══════════════════════════════════════════ */
+#scoreboard {
+  padding-top: 8rem;
+}
+
+.scoreboard-heading {
+  font-family: var(--font-terminal);
+  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: 0.15em;
+  margin-bottom: 3rem;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+}
+
+.kpi-card {
+  perspective: 1000px;
+  height: 180px;
+  cursor: pointer;
+}
+
+.kpi-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.kpi-card:hover .kpi-card-inner,
+.kpi-card.flipped .kpi-card-inner {
+  transform: rotateY(180deg);
+}
+
+.kpi-front, .kpi-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.kpi-front {
+  background: var(--bg-panel);
+}
+
+.kpi-back {
+  background: var(--bg-panel-alt);
+  transform: rotateY(180deg);
+  border-color: var(--accent-green);
+}
+
+.kpi-metric-name {
+  font-family: var(--font-terminal);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 0.8rem;
+  text-align: center;
+}
+
+.kpi-value {
+  font-family: var(--font-retro);
+  font-size: 2.8rem;
+  line-height: 1;
+  margin-bottom: 0.3rem;
+}
+
+.kpi-front .kpi-value { color: var(--accent-red); }
+.kpi-back .kpi-value { color: var(--accent-green); }
+
+.kpi-status {
+  font-family: var(--font-terminal);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+}
+
+.kpi-front .kpi-status { color: var(--accent-red); }
+.kpi-back .kpi-status { color: var(--accent-green); }
+
+/* ═══════════════════════════════════════════
+   SECTION 5: SELF-DESTRUCT
+   ═══════════════════════════════════════════ */
+#self-destruct {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6rem 2rem;
+  position: relative;
+}
+
+.destruct-text {
+  font-family: var(--font-terminal);
+  font-size: 1.2rem;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+}
+
+.destruct-countdown {
+  font-family: var(--font-retro);
+  font-size: 6rem;
+  color: var(--accent-red);
+  text-shadow: 0 0 40px rgba(192, 57, 43, 0.6);
+  margin: 1rem 0;
+  min-height: 7rem;
+}
+
+#destruct-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+#destruct-canvas.active {
+  opacity: 1;
+}
+
+.destruct-message {
+  font-family: var(--font-terminal);
+  font-size: 1.1rem;
+  color: var(--accent-green);
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity 1s ease;
+  text-shadow: 0 0 20px rgba(39, 174, 96, 0.5);
+}
+
+.destruct-message.visible {
+  opacity: 1;
+}
+
+/* ═══════════════════════════════════════════
+   SCROLL REVEAL UTILITY
+   ═══════════════════════════════════════════ */
+.reveal {
+  opacity: 0;
+  transform: translateY(25px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-delay-1 { transition-delay: 0.15s; }
+.reveal-delay-2 { transition-delay: 0.3s; }
+.reveal-delay-3 { transition-delay: 0.45s; }
+.reveal-delay-4 { transition-delay: 0.6s; }
+
+/* ═══════════════════════════════════════════
+   GLITCH TEXT EFFECT
+   ═══════════════════════════════════════════ */
+.glitch {
+  position: relative;
+}
+
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.glitch::before {
+  color: #0ff;
+  z-index: -1;
+  animation: glitch1 3s infinite linear alternate-reverse;
+}
+
+.glitch::after {
+  color: var(--accent-red);
+  z-index: -2;
+  animation: glitch2 2s infinite linear alternate-reverse;
+}
+
+@keyframes glitch1 {
+  0%, 90%, 100% { clip-path: inset(0 0 0 0); transform: none; }
+  92% { clip-path: inset(20% 0 50% 0); transform: translateX(-3px); }
+  94% { clip-path: inset(60% 0 10% 0); transform: translateX(3px); }
+  96% { clip-path: inset(40% 0 30% 0); transform: translateX(-2px); }
+  98% { clip-path: inset(10% 0 70% 0); transform: translateX(2px); }
+}
+
+@keyframes glitch2 {
+  0%, 88%, 100% { clip-path: inset(0 0 0 0); transform: none; }
+  90% { clip-path: inset(50% 0 20% 0); transform: translateX(4px); }
+  93% { clip-path: inset(10% 0 60% 0); transform: translateX(-4px); }
+  95% { clip-path: inset(70% 0 5% 0); transform: translateX(2px); }
+  97% { clip-path: inset(30% 0 40% 0); transform: translateX(-2px); }
+}
+
+/* ═══════════════════════════════════════════
+   PRESENTATION MODE — Projection-optimised
+   All sections must fit within 1080p viewport
+   ═══════════════════════════════════════════ */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Tighten section spacing to fit viewport */
+.section { padding: 3rem 2rem; }
+#mission-header { padding-top: 2rem; padding-bottom: 1rem; }
+#intel { padding-top: 4rem; }
+#battle-plan { padding-top: 4rem; }
+#scoreboard { padding-top: 4rem; }
+#self-destruct { min-height: 80vh; }
+
+/* Hero sizes — readable from back of room */
+.mission-title { font-size: clamp(1.6rem, 3.5vw, 2.8rem); margin-bottom: 0.3rem; }
+.mission-objective { font-size: clamp(2rem, 5vw, 3.6rem); margin-bottom: 1rem; line-height: 1.15; }
+.counter-value { font-size: 3.2rem; }
+.countdown-value { font-size: 2.4rem; }
+.kpi-card { height: 200px; }
+.kpi-value { font-size: 3.2rem; }
+.kpi-metric-name { font-size: 0.75rem; }
+.kpi-status { font-size: 0.7rem; }
+.destruct-countdown { font-size: 8rem; min-height: 9rem; }
+.destruct-message { font-size: 1.5rem; }
+.destruct-text { font-size: 1.6rem; }
+.nav-inner { height: 56px; }
+.nav-tabs li a { font-size: 0.85rem; padding: 1rem 1.4rem; }
+.activate-btn { font-size: 0.8rem; padding: 0.6em 1.5em; }
+#boot-terminal { font-size: 2.2rem; max-width: 800px; }
+.stamp { font-size: 1.4rem; }
+.intel-heading,
+.battleplan-heading,
+.scoreboard-heading { font-size: clamp(1.4rem, 3vw, 2.2rem); margin-bottom: 1.5rem; }
+.intel-panel-title { margin-bottom: 1rem; padding-bottom: 0.5rem; }
+.intel-item { margin-bottom: 0.6rem; font-size: 0.88rem; }
+.intercepted-comm { padding: 0.7rem 1rem; margin-bottom: 0.7rem; font-size: 0.85rem; }
+.phase-number { font-size: 2.5rem; }
+.phase-name { font-size: 1.15rem; }
+.phase-detail-inner { gap: 1.5rem; padding: 0 2rem 1.5rem; }
+.phase-content li { padding: 0.3rem 0; font-size: 0.88rem; }
+.phase-visual { min-height: 180px; }
+
+/* Force counters to single row */
+.counters-row { gap: 1.2rem; flex-wrap: nowrap; margin-top: 1rem; }
+.counter-box { padding: 1rem 1.5rem; min-width: 0; flex: 1; }
+.counter-label { font-size: 0.65rem; margin-bottom: 0.3rem; }
+
+/* Section label compact */
+.section-label { margin-bottom: 0.3rem; }
+
+/* Scroll margin so scrollIntoView clears the fixed nav */
+#intel, #battle-plan, #scoreboard, #self-destruct,
+.phase-node { scroll-margin-top: 64px; }
+
+/* Presenter hint */
+.presenter-hint {
+  font-family: var(--font-terminal);
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  margin-top: 1.5rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+  animation: hintPulse 3s ease-in-out infinite;
+}
+
+.presenter-hint kbd {
+  display: inline-block;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  padding: 0.1em 0.5em;
+  border-radius: 2px;
+  color: var(--accent-red);
+  font-family: var(--font-terminal);
+  font-size: 0.65rem;
+}
+
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.7; }
+}
+
+/* Progress bar */
+#progress-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent-red), var(--accent-red-glow));
+  z-index: 9600;
+  transition: width 0.5s ease;
+  box-shadow: 0 0 8px rgba(192, 57, 43, 0.5);
+}
+
+#slide-counter {
+  position: fixed;
+  bottom: 0.7rem;
+  left: 1.5rem;
+  font-family: var(--font-terminal);
+  font-size: 0.55rem;
+  color: var(--text-dim);
+  z-index: 9600;
+  letter-spacing: 0.1em;
+  opacity: 0.5;
+}
+
+/* Keyboard hints overlay */
+#key-hints {
+  position: fixed;
+  top: 50%;
+  right: 1.5rem;
+  transform: translateY(-50%);
+  font-family: var(--font-terminal);
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  z-index: 9600;
+  background: rgba(10, 10, 10, 0.95);
+  border: 1px solid var(--border-color);
+  padding: 1rem 1.3rem;
+  line-height: 2.4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  backdrop-filter: blur(8px);
+}
+
+#key-hints.visible { opacity: 1; }
+
+#key-hints kbd {
+  display: inline-block;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  padding: 0.1em 0.45em;
+  border-radius: 2px;
+  font-family: var(--font-terminal);
+  color: var(--accent-red);
+  font-size: 0.55rem;
+  min-width: 1.2em;
+  text-align: center;
+}
+
+#key-hints .hints-title {
+  color: var(--accent-red);
+  letter-spacing: 0.15em;
+  font-size: 0.5rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 0.4rem;
+}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .counters-row { gap: 1.5rem; }
+  .counter-box { min-width: 200px; padding: 1.5rem 2rem; }
+  .counter-value { font-size: 2.5rem; }
+  .timeline { padding-left: 40px; }
+  .timeline::before { left: 14px; }
+  .phase-dot { left: -32px; }
+  .phase-header { padding: 1rem 1.2rem; }
+  .phase-detail-inner { grid-template-columns: 1fr; padding: 0 1.2rem 1.2rem; }
+  .nav-file-ref { display: none; }
+  .mini-dashboard { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     OVERLAY EFFECTS
+     ═══════════════════════════════════════════ -->
+<div id="scanlines"></div>
+<div id="crt-flicker"></div>
+<div id="noise-overlay"></div>
+<canvas id="destruct-canvas"></canvas>
+
+<!-- PRESENTATION CONTROLS -->
+<div id="progress-bar" style="width:0%"></div>
+<div id="slide-counter">1 / 10</div>
+<div id="key-hints">
+  <div class="hints-title">KEYBOARD CONTROLS</div>
+  <div><kbd>&rarr;</kbd> / <kbd>SPACE</kbd> &nbsp; Next slide</div>
+  <div><kbd>&larr;</kbd> &nbsp; Previous slide</div>
+  <div><kbd>F</kbd> &nbsp; Toggle fullscreen</div>
+  <div><kbd>?</kbd> &nbsp; Toggle this panel</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     BOOT SEQUENCE
+     ═══════════════════════════════════════════ -->
+<div id="boot-overlay">
+  <div id="boot-terminal">
+    <div class="boot-line" id="bl1"></div>
+    <div class="boot-line" id="bl2"></div>
+    <div class="boot-line" id="bl3"></div>
+    <div class="boot-line" id="bl4"></div>
+  </div>
+  <div id="boot-scanline"></div>
+  <button id="skip-btn">SKIP &raquo;</button>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     AUDIO TOGGLE
+     ═══════════════════════════════════════════ -->
+<div id="audio-toggle">
+  <button id="audio-btn">AUDIO: OFF</button>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     STICKY NAV
+     ═══════════════════════════════════════════ -->
+<nav id="mission-nav">
+  <div class="nav-inner">
+    <div class="nav-file-ref">
+      <span class="imf-badge">IMF</span>
+      <span>FILE REF: IMF-2626-0183-ECHO &nbsp;|&nbsp; CLEARANCE: LEVEL 5</span>
+    </div>
+    <ul class="nav-tabs">
+      <li><a href="#mission-header" class="active" data-section="mission-header">MISSION</a></li>
+      <li><a href="#intel" data-section="intel">INTEL</a></li>
+      <li><a href="#battle-plan" data-section="battle-plan">BATTLE PLAN</a></li>
+      <li><a href="#scoreboard" data-section="scoreboard">SCOREBOARD</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════
+     MAIN CONTENT
+     ═══════════════════════════════════════════ -->
+<div id="main-content">
+
+  <!-- ───── MISSION HEADER ───── -->
+  <section id="mission-header" class="section">
+    <div class="stamp stamp-1">TOP SECRET</div>
+    <div class="stamp stamp-2">CLASSIFIED</div>
+    <div class="stamp stamp-3">EYES ONLY</div>
+
+    <div class="section-label reveal">OPERATION: ZERO CHURN</div>
+    <h1 class="mission-title reveal glitch" data-text="YOUR MISSION, SHOULD YOU CHOOSE TO ACCEPT IT">YOUR MISSION, SHOULD YOU CHOOSE TO ACCEPT IT</h1>
+    <h2 class="mission-objective reveal reveal-delay-1">ACHIEVE NEAR ZERO CHURN<br>WITHIN 12 MONTHS</h2>
+
+    <div class="counters-row">
+      <div class="counter-box reveal reveal-delay-2">
+        <div class="counter-label">ZERO USAGE RATE</div>
+        <div class="counter-value danger" id="counter-usage">0%</div>
+      </div>
+      <div class="counter-box amber reveal reveal-delay-3">
+        <div class="counter-label">LEARNERS AT STAKE</div>
+        <div class="counter-value" id="counter-learners" style="color: var(--accent-amber)">0</div>
+      </div>
+      <div class="counter-box green reveal reveal-delay-4">
+        <div class="counter-label">TIME REMAINING</div>
+        <div class="countdown-value" id="countdown">365d 00h 00m 00s</div>
+      </div>
+    </div>
+    <div class="presenter-hint reveal reveal-delay-4">PRESS <kbd>&rarr;</kbd> TO ADVANCE &nbsp;&bull;&nbsp; <kbd>?</kbd> FOR CONTROLS &nbsp;&bull;&nbsp; <kbd>F</kbd> FULLSCREEN</div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ───── INTEL DASHBOARD ───── -->
+  <section id="intel" class="section">
+    <div class="section-label reveal">INTELLIGENCE BRIEFING</div>
+    <h2 class="intel-heading reveal">SITUATION ASSESSMENT</h2>
+
+    <div class="intel-grid">
+      <!-- Intel Report -->
+      <div class="intel-panel red reveal reveal-delay-1">
+        <div class="intel-panel-title">INTEL REPORT</div>
+        <div class="intel-item" data-reveal-group="intel">Zero usage running at <strong style="color:var(--accent-red)">&gt;28%</strong> of all customers</div>
+        <div class="intel-item" data-reveal-group="intel">Original teacher champion often leaves mid-licence &mdash; single point of failure</div>
+        <div class="intel-item" data-reveal-group="intel">Usage data exists in BI but is not driving proactive intervention</div>
+        <div class="intel-item" data-reveal-group="intel">Churn risk schools: Filton Hill (&#163;16.6k), Chestnut Park (&#163;1.9k), Canons High (&#163;1.8k)</div>
+      </div>
+
+      <!-- Field Intelligence -->
+      <div class="intel-panel amber reveal reveal-delay-2">
+        <div class="intel-panel-title">FIELD INTELLIGENCE</div>
+        <div class="intercepted-comm" data-reveal-group="comms">"We just didn't end up using it enough to justify the spend."</div>
+        <div class="intercepted-comm" data-reveal-group="comms">"The teacher who set it up has left. No one knows the <span class="redacted">login</span> details."</div>
+        <div class="intercepted-comm" data-reveal-group="comms">"We'd love to use it more but <span class="redacted">training</span> was months ago and we've forgotten how."</div>
+        <div class="intercepted-comm" data-reveal-group="comms">"The renewal email came as a surprise &mdash; we thought it had already <span class="redacted">expired</span>."</div>
+      </div>
+
+      <!-- Operational Constraints -->
+      <div class="intel-panel blue reveal reveal-delay-3">
+        <div class="intel-panel-title">OPERATIONAL CONSTRAINTS</div>
+        <div class="intel-item" data-reveal-group="constraints">No increase in support headcount or spend</div>
+        <div class="intel-item" data-reveal-group="constraints">Must leverage existing tools: Salesforce, Pardot, Power BI, Power Automate</div>
+        <div class="intel-item" data-reveal-group="constraints">12-month operational window &mdash; no extensions</div>
+        <div class="intel-item" data-reveal-group="constraints">Must scale across all account owners: Daniel, Emily, Emma, Reice &amp; team</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ───── BATTLE PLAN ───── -->
+  <section id="battle-plan" class="section">
+    <div class="stamp stamp-1" style="top:2rem;right:4rem">CLASSIFIED</div>
+    <div class="section-label reveal">TACTICAL OPERATIONS</div>
+    <h2 class="battleplan-heading reveal">THE BATTLE PLAN</h2>
+    <p class="battleplan-sub reveal">6 PHASES &bull; 12 MONTHS &bull; USE <kbd style="background:var(--bg-panel);border:1px solid var(--border-color);padding:0.1em 0.4em;color:var(--accent-red);font-family:var(--font-terminal);border-radius:2px">&rarr;</kbd> TO ADVANCE THROUGH PHASES</p>
+
+    <div class="timeline">
+
+      <!-- PHASE 1 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="1">
+          <div class="phase-header">
+            <div class="phase-number">01</div>
+            <div class="phase-info">
+              <div class="phase-name">TRIAGE &amp; PRIORITISE</div>
+              <div class="phase-timeline-label">WEEKS 1&ndash;3</div>
+            </div>
+            <div class="phase-metric-tag">BUILD PRIORITY SCORING IN BI</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>OPERATIONAL DETAIL</h4>
+                <ul>
+                  <li>Segment all accounts by <strong>revenue at risk &times; recoverability</strong></li>
+                  <li><strong>Tier 1</strong> &mdash; High value, recoverable: upcoming renewals, &pound;1k+, some historical usage</li>
+                  <li><strong>Tier 2</strong> &mdash; High value, cold: large contracts, zero usage, no champion</li>
+                  <li><strong>Tier 3</strong> &mdash; Low value, recoverable: small contracts, single intervention could reactivate</li>
+                  <li><strong>Tier 4</strong> &mdash; Low value, cold: monitor but don't over-invest</li>
+                  <li>Build a calculated column combining renewal proximity, contract value &amp; usage trend into a single priority score</li>
+                </ul>
+              </div>
+              <div class="phase-visual" id="phase1-visual">
+                <div class="triage-grid" id="triage-grid"></div>
+                <button class="activate-btn" id="activate-triage">ACTIVATE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 2 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="2">
+          <div class="phase-header">
+            <div class="phase-number">02</div>
+            <div class="phase-info">
+              <div class="phase-name">EARLY WARNING SYSTEM</div>
+              <div class="phase-timeline-label">WEEKS 2&ndash;5</div>
+            </div>
+            <div class="phase-metric-tag">CATCH DRIFT AT 30 DAYS</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>OPERATIONAL DETAIL</h4>
+                <ul>
+                  <li>Define trigger thresholds: unique users &lt; X% of licences for 2 consecutive months</li>
+                  <li>Automate Power Automate alerts to account owners when thresholds are crossed</li>
+                  <li>Add "days since last login" metric &mdash; catch silence at 30 days, not 90</li>
+                  <li>Turn BI from retrospective report into <strong>proactive alert engine</strong></li>
+                  <li>No new headcount &mdash; just routing existing data to the right person at the right time</li>
+                </ul>
+              </div>
+              <div class="phase-visual">
+                <div class="radar-container">
+                  <canvas class="radar-canvas" id="radar-canvas"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 3 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="3">
+          <div class="phase-header">
+            <div class="phase-number">03</div>
+            <div class="phase-info">
+              <div class="phase-name">SOLVE THE CHAMPION PROBLEM</div>
+              <div class="phase-timeline-label">WEEKS 3&ndash;8</div>
+            </div>
+            <div class="phase-metric-tag">2+ ACTIVE CONTACTS PER ACCOUNT</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>OPERATIONAL DETAIL</h4>
+                <ul>
+                  <li>Multi-stakeholder onboarding: insist on 2+ named contacts at point of sale</li>
+                  <li>Capture day-to-day teacher AND senior leader / EAL coordinator</li>
+                  <li>Automated "new term" re-engagement (Sept, Jan, Apr) with quick-start guides</li>
+                  <li>Champion departure detection: bouncing emails or Pardot unsubscribes trigger at-risk flag</li>
+                  <li>Leading indicator: act on departure <strong>before</strong> usage drops to zero</li>
+                </ul>
+              </div>
+              <div class="phase-visual" id="phase3-visual">
+                <svg class="network-svg" id="network-svg" viewBox="0 0 300 220"></svg>
+                <button class="activate-btn" id="activate-network">TRANSFORM</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 4 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="4">
+          <div class="phase-header">
+            <div class="phase-number">04</div>
+            <div class="phase-info">
+              <div class="phase-name">SCALABLE RE-ENGAGEMENT</div>
+              <div class="phase-timeline-label">WEEKS 4&ndash;10</div>
+            </div>
+            <div class="phase-metric-tag">ZERO-TOUCH REACTIVATION AT SCALE</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>OPERATIONAL DETAIL</h4>
+                <ul>
+                  <li>Automated "we miss you" Pardot campaign for 30+ day zero-usage schools</li>
+                  <li>5-minute video walkthroughs: setting up a class, assigning homework, running assessments</li>
+                  <li>Peer success stories from highest-usage schools per region</li>
+                  <li>Account owner "power hour": 1hr/week, top 5 Tier 1 at-risk calls</li>
+                  <li>Social proof: "Schools like [X] in your region are using FlashAcademy to [outcome]"</li>
+                </ul>
+              </div>
+              <div class="phase-visual">
+                <div class="map-container">
+                  <svg class="map-svg" id="map-svg" viewBox="0 0 300 400"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 5 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="5">
+          <div class="phase-header">
+            <div class="phase-number">05</div>
+            <div class="phase-info">
+              <div class="phase-name">STRUCTURAL FIXES</div>
+              <div class="phase-timeline-label">WEEKS 6&ndash;12</div>
+            </div>
+            <div class="phase-metric-tag">NO SCHOOL SLIPS THROUGH UNNOTICED</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>OPERATIONAL DETAIL</h4>
+                <ul>
+                  <li>Push RAG health score from BI into Salesforce &mdash; visible at every touchpoint</li>
+                  <li>Pre-renewal value check-in 3 months before renewal date</li>
+                  <li>Onboarding quality gate: 3+ teachers logged in, 50+ lessons in first 60 days</li>
+                  <li>Auto-escalation if quality gate not met</li>
+                  <li>Contract structure review: mid-year check-in clause, usage milestones</li>
+                </ul>
+              </div>
+              <div class="phase-visual">
+                <svg class="pipeline-svg" id="pipeline-svg" viewBox="0 0 400 200"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 6 -->
+      <div class="phase-node" data-reveal-group="phases">
+        <div class="phase-dot"></div>
+        <div class="phase-card" data-phase="6">
+          <div class="phase-header">
+            <div class="phase-number">06</div>
+            <div class="phase-info">
+              <div class="phase-name">MEASURE &amp; ITERATE</div>
+              <div class="phase-timeline-label">ONGOING</div>
+            </div>
+            <div class="phase-metric-tag">ZERO USAGE &lt;5% WITHIN 12 MONTHS</div>
+            <div class="phase-expand-icon">+</div>
+          </div>
+          <div class="phase-detail">
+            <div class="phase-detail-inner">
+              <div class="phase-content">
+                <h4>KPI DEFINITIONS</h4>
+                <ul>
+                  <li><strong>Zero usage rate:</strong> &gt;28% &rarr; &lt;5%</li>
+                  <li><strong>Time to first lesson:</strong> Unknown &rarr; &lt;14 days</li>
+                  <li><strong>Champion coverage:</strong> ~1 per school &rarr; 2+ contacts</li>
+                  <li><strong>Save rate:</strong> Unknown &rarr; &gt;60%</li>
+                  <li><strong>Net revenue retention:</strong> the ultimate scoreboard metric</li>
+                </ul>
+              </div>
+              <div class="phase-visual">
+                <div class="mini-dashboard" id="mini-dashboard">
+                  <div class="mini-chart">
+                    <div class="mini-chart-label">ZERO USAGE</div>
+                    <div class="chart-bar-container">
+                      <div class="chart-bar" id="chart-bar-current" style="height:0%"></div>
+                      <div class="chart-bar target" id="chart-bar-target" style="height:0%"></div>
+                    </div>
+                    <div class="chart-bar-value"><span style="color:var(--accent-red)">28%</span> &rarr; <span style="color:var(--accent-green)">5%</span></div>
+                  </div>
+                  <div class="mini-chart">
+                    <div class="mini-chart-label">SAVE RATE</div>
+                    <div class="chart-bar-container">
+                      <div class="chart-bar" id="chart-save-current" style="height:0%"></div>
+                      <div class="chart-bar target" id="chart-save-target" style="height:0%"></div>
+                    </div>
+                    <div class="chart-bar-value"><span style="color:var(--accent-red)">~10%</span> &rarr; <span style="color:var(--accent-green)">60%</span></div>
+                  </div>
+                  <div class="mini-chart">
+                    <div class="mini-chart-label">NRR</div>
+                    <div class="chart-bar-container">
+                      <div class="chart-bar" id="chart-nrr-current" style="height:0%"></div>
+                      <div class="chart-bar target" id="chart-nrr-target" style="height:0%"></div>
+                    </div>
+                    <div class="chart-bar-value"><span style="color:var(--accent-red)">72%</span> &rarr; <span style="color:var(--accent-green)">95%</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.timeline -->
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ───── SCOREBOARD ───── -->
+  <section id="scoreboard" class="section">
+    <div class="section-label reveal">MISSION OBJECTIVES</div>
+    <h2 class="scoreboard-heading reveal">THE SCOREBOARD</h2>
+
+    <div class="kpi-grid">
+      <div class="kpi-card reveal reveal-delay-1">
+        <div class="kpi-card-inner">
+          <div class="kpi-front">
+            <div class="kpi-metric-name">ZERO USAGE RATE</div>
+            <div class="kpi-value">&gt;28%</div>
+            <div class="kpi-status">CURRENT &mdash; CRITICAL</div>
+          </div>
+          <div class="kpi-back">
+            <div class="kpi-metric-name">ZERO USAGE RATE</div>
+            <div class="kpi-value">&lt;5%</div>
+            <div class="kpi-status">TARGET &mdash; ACHIEVED</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-card reveal reveal-delay-2">
+        <div class="kpi-card-inner">
+          <div class="kpi-front">
+            <div class="kpi-metric-name">CHAMPION COVERAGE</div>
+            <div class="kpi-value">~1</div>
+            <div class="kpi-status">CURRENT &mdash; VULNERABLE</div>
+          </div>
+          <div class="kpi-back">
+            <div class="kpi-metric-name">CHAMPION COVERAGE</div>
+            <div class="kpi-value">2+</div>
+            <div class="kpi-status">TARGET &mdash; RESILIENT</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-card reveal reveal-delay-3">
+        <div class="kpi-card-inner">
+          <div class="kpi-front">
+            <div class="kpi-metric-name">TIME TO FIRST LESSON</div>
+            <div class="kpi-value">???</div>
+            <div class="kpi-status">CURRENT &mdash; UNKNOWN</div>
+          </div>
+          <div class="kpi-back">
+            <div class="kpi-metric-name">TIME TO FIRST LESSON</div>
+            <div class="kpi-value">&lt;14d</div>
+            <div class="kpi-status">TARGET &mdash; TRACKED</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-card reveal reveal-delay-4">
+        <div class="kpi-card-inner">
+          <div class="kpi-front">
+            <div class="kpi-metric-name">AT-RISK DETECTION</div>
+            <div class="kpi-value">90d</div>
+            <div class="kpi-status">CURRENT &mdash; REACTIVE</div>
+          </div>
+          <div class="kpi-back">
+            <div class="kpi-metric-name">AT-RISK DETECTION</div>
+            <div class="kpi-value">&lt;30d</div>
+            <div class="kpi-status">TARGET &mdash; PROACTIVE</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-card reveal reveal-delay-4">
+        <div class="kpi-card-inner">
+          <div class="kpi-front">
+            <div class="kpi-metric-name">SAVE RATE</div>
+            <div class="kpi-value">???</div>
+            <div class="kpi-status">CURRENT &mdash; UNKNOWN</div>
+          </div>
+          <div class="kpi-back">
+            <div class="kpi-metric-name">SAVE RATE</div>
+            <div class="kpi-value">&gt;60%</div>
+            <div class="kpi-status">TARGET &mdash; OPERATIONAL</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ───── SELF-DESTRUCT ───── -->
+  <section id="self-destruct" class="section">
+    <div class="destruct-text" id="destruct-text">This message will self-destruct in...</div>
+    <div class="destruct-countdown" id="destruct-countdown"></div>
+    <div class="destruct-message" id="destruct-message">Just kidding. Now go save those schools.</div>
+  </section>
+
+</div><!-- /#main-content -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   MISSION: ZERO CHURN — INTERACTIVE BRIEFING ENGINE
+   ═══════════════════════════════════════════════════════════════ */
+(function() {
+  'use strict';
+
+  // ─── State ───
+  let bootComplete = false;
+  let audioPlaying = false;
+  let audioCtx = null;
+  let destructTriggered = false;
+  let radarAnimId = null;
+  const countdownStart = Date.now();
+  const COUNTDOWN_MS = 365 * 24 * 60 * 60 * 1000;
+
+  // ─── DOM refs ───
+  const bootOverlay = document.getElementById('boot-overlay');
+  const skipBtn = document.getElementById('skip-btn');
+  const mainContent = document.getElementById('main-content');
+  const nav = document.getElementById('mission-nav');
+  const audioBtn = document.getElementById('audio-btn');
+
+  /* ═══════════════════════════════════════════
+     BOOT SEQUENCE
+     ═══════════════════════════════════════════ */
+  const bootLines = [
+    { el: 'bl1', text: '> ESTABLISHING SECURE CONNECTION...', gap: 200 },
+    { el: 'bl2', text: '> IDENTITY VERIFIED — CLEARANCE LEVEL 5 CONFIRMED', gap: 350, cls: 'verified' },
+    { el: 'bl3', text: '> DECRYPTING MISSION DOSSIER...', gap: 250 },
+    { el: 'bl4', text: '> LOADING MISSION BRIEFING...', gap: 250 }
+  ];
+
+  function typeText(el, text, speed = 30) {
+    return new Promise(resolve => {
+      let i = 0;
+      el.classList.add('active');
+      el.innerHTML = '';
+      const cursor = '<span class="boot-cursor">_</span>';
+      function tick() {
+        if (i <= text.length) {
+          el.innerHTML = text.slice(0, i) + cursor;
+          i++;
+          setTimeout(tick, speed + Math.random() * 15);
+        } else {
+          el.innerHTML = text;
+          resolve();
+        }
+      }
+      tick();
+    });
+  }
+
+  async function runBoot() {
+    for (let i = 0; i < bootLines.length; i++) {
+      await new Promise(r => setTimeout(r, bootLines[i].gap));
+      const el = document.getElementById(bootLines[i].el);
+      if (bootLines[i].cls) el.classList.add(bootLines[i].cls);
+      await typeText(el, bootLines[i].text, 20);
+    }
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById('boot-scanline').classList.add('sweep');
+    await new Promise(r => setTimeout(r, 1200));
+    finishBoot();
+  }
+
+  function finishBoot() {
+    if (bootComplete) return;
+    bootComplete = true;
+    bootOverlay.classList.add('fade-out');
+    setTimeout(() => {
+      bootOverlay.style.display = 'none';
+    }, 800);
+    mainContent.classList.add('visible');
+    setTimeout(() => {
+      nav.classList.add('visible');
+      startCounters();
+      startCountdown();
+      showStamps();
+    }, 400);
+  }
+
+  skipBtn.addEventListener('click', finishBoot);
+  runBoot();
+
+  /* ═══════════════════════════════════════════
+     ANIMATED COUNTERS
+     ═══════════════════════════════════════════ */
+  function animateValue(el, start, end, duration, suffix = '', prefix = '') {
+    const range = end - start;
+    const startTime = performance.now();
+    function update(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.floor(start + range * eased);
+      el.textContent = prefix + current.toLocaleString() + suffix;
+      if (progress < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+  }
+
+  function startCounters() {
+    animateValue(document.getElementById('counter-usage'), 0, 28, 2000, '%');
+    animateValue(document.getElementById('counter-learners'), 0, 700000, 2500, '+');
+  }
+
+  /* ═══════════════════════════════════════════
+     COUNTDOWN TIMER
+     ═══════════════════════════════════════════ */
+  function startCountdown() {
+    const el = document.getElementById('countdown');
+    function tick() {
+      const elapsed = Date.now() - countdownStart;
+      const remaining = Math.max(0, COUNTDOWN_MS - elapsed);
+      const d = Math.floor(remaining / (24*60*60*1000));
+      const h = Math.floor((remaining % (24*60*60*1000)) / (60*60*1000));
+      const m = Math.floor((remaining % (60*60*1000)) / (60*1000));
+      const s = Math.floor((remaining % (60*1000)) / 1000);
+      el.textContent = `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+      requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  /* ═══════════════════════════════════════════
+     CLASSIFIED STAMPS
+     ═══════════════════════════════════════════ */
+  function showStamps() {
+    document.querySelectorAll('.stamp').forEach((s, i) => {
+      setTimeout(() => s.classList.add('visible'), 600 + i * 400);
+    });
+  }
+
+  /* ═══════════════════════════════════════════
+     SCROLL-TRIGGERED REVEALS (IntersectionObserver)
+     ═══════════════════════════════════════════ */
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        // For intel items, stagger them
+        if (entry.target.querySelectorAll('[data-reveal-group]').length) {
+          entry.target.querySelectorAll('[data-reveal-group]').forEach((item, i) => {
+            setTimeout(() => item.classList.add('revealed'), 200 + i * 250);
+          });
+        }
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -50px 0px' });
+
+  document.querySelectorAll('.reveal, .intel-panel, .phase-node').forEach(el => {
+    revealObserver.observe(el);
+  });
+
+  // Reveal intel items and comms when their panels come into view
+  const intelObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const items = entry.target.querySelectorAll('[data-reveal-group]');
+        items.forEach((item, i) => {
+          setTimeout(() => item.classList.add('revealed'), 300 + i * 300);
+        });
+        intelObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.3 });
+
+  document.querySelectorAll('.intel-panel').forEach(el => intelObserver.observe(el));
+
+  // Phase nodes reveal
+  const phaseObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('revealed');
+        phaseObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.2 });
+
+  document.querySelectorAll('.phase-node').forEach(el => phaseObserver.observe(el));
+
+  /* ═══════════════════════════════════════════
+     NAV ACTIVE STATE
+     ═══════════════════════════════════════════ */
+  const navLinks = document.querySelectorAll('.nav-tabs a');
+  const sections = ['mission-header', 'intel', 'battle-plan', 'scoreboard'];
+
+  const navObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(l => l.classList.remove('active'));
+        const link = document.querySelector(`.nav-tabs a[data-section="${entry.target.id}"]`);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.3 });
+
+  sections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) navObserver.observe(el);
+  });
+
+  /* ═══════════════════════════════════════════
+     PHASE CARD EXPAND/COLLAPSE
+     ═══════════════════════════════════════════ */
+  document.querySelectorAll('.phase-card').forEach(card => {
+    card.querySelector('.phase-header').addEventListener('click', () => {
+      const wasActive = card.classList.contains('active');
+      // Close all
+      document.querySelectorAll('.phase-card').forEach(c => {
+        c.classList.remove('active');
+        c.closest('.phase-node').querySelector('.phase-dot').style.background = '';
+        c.closest('.phase-node').querySelector('.phase-dot').style.boxShadow = '';
+      });
+      // Always stop radar when switching phases
+      if (radarAnimId) { cancelAnimationFrame(radarAnimId); radarAnimId = null; }
+
+      if (!wasActive) {
+        card.classList.add('active');
+        const dot = card.closest('.phase-node').querySelector('.phase-dot');
+        dot.style.background = 'var(--accent-red)';
+        dot.style.boxShadow = '0 0 15px rgba(192,57,43,0.6)';
+
+        // Trigger phase-specific animation
+        const phase = card.dataset.phase;
+        if (phase === '2') startRadar();
+        if (phase === '4') revealMapDots();
+        if (phase === '6') animateCharts();
+      }
+    });
+  });
+
+  /* ═══════════════════════════════════════════
+     PHASE 1: TRIAGE GRID
+     ═══════════════════════════════════════════ */
+  const triageGrid = document.getElementById('triage-grid');
+  const GRID_SIZE = 32;
+  const tiers = ['t1','t2','t3','t4'];
+  const tierDistribution = [];
+  for (let i = 0; i < GRID_SIZE; i++) {
+    if (i < 6) tierDistribution.push('t1');
+    else if (i < 13) tierDistribution.push('t2');
+    else if (i < 22) tierDistribution.push('t3');
+    else tierDistribution.push('t4');
+  }
+
+  for (let i = 0; i < GRID_SIZE; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'triage-cell';
+    cell.dataset.tier = tierDistribution[i];
+    triageGrid.appendChild(cell);
+  }
+
+  let triageActivated = false;
+  document.getElementById('activate-triage').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (triageActivated) return;
+    triageActivated = true;
+
+    // Shuffle cells visually then sort by tier
+    const cells = [...triageGrid.querySelectorAll('.triage-cell')];
+    // First, shuffle with random order
+    cells.forEach(c => {
+      c.style.order = Math.floor(Math.random() * 100);
+    });
+
+    setTimeout(() => {
+      // Then sort by tier with animation
+      const order = { t1: 0, t2: 1, t3: 2, t4: 3 };
+      cells.forEach(c => {
+        c.classList.add(c.dataset.tier);
+        c.style.order = order[c.dataset.tier] * 10 + Math.floor(Math.random() * 8);
+      });
+    }, 300);
+
+    e.target.textContent = 'ACTIVATED';
+    e.target.style.borderColor = 'var(--accent-green)';
+    e.target.style.color = 'var(--accent-green)';
+  });
+
+  /* ═══════════════════════════════════════════
+     PHASE 2: RADAR SWEEP
+     ═══════════════════════════════════════════ */
+  function startRadar() {
+    const canvas = document.getElementById('radar-canvas');
+    if (!canvas) return;
+    const container = canvas.parentElement;
+    canvas.width = container.offsetWidth * 2;
+    canvas.height = container.offsetHeight * 2;
+    canvas.style.width = container.offsetWidth + 'px';
+    canvas.style.height = container.offsetHeight + 'px';
+    const ctx = canvas.getContext('2d');
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const maxR = Math.min(cx, cy) * 0.85;
+    let angle = 0;
+
+    // Generate random blips
+    const blips = [];
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.2 + Math.random() * 0.75;
+      blips.push({ x: cx + Math.cos(a) * maxR * r, y: cy + Math.sin(a) * maxR * r, brightness: 0, detected: false });
+    }
+
+    function drawRadar() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Concentric circles
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR * (i / 4), 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(39, 174, 96, 0.15)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Cross lines
+      ctx.beginPath();
+      ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+      ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+      ctx.strokeStyle = 'rgba(39, 174, 96, 0.1)';
+      ctx.stroke();
+
+      // Sweep gradient
+      const sweepGrad = ctx.createConicGradient(angle, cx, cy);
+      sweepGrad.addColorStop(0, 'rgba(39, 174, 96, 0.25)');
+      sweepGrad.addColorStop(0.08, 'rgba(39, 174, 96, 0.02)');
+      sweepGrad.addColorStop(0.1, 'transparent');
+      sweepGrad.addColorStop(1, 'transparent');
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.fillStyle = sweepGrad;
+      ctx.fill();
+
+      // Sweep line
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(angle) * maxR, cy + Math.sin(angle) * maxR);
+      ctx.strokeStyle = 'rgba(39, 174, 96, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Blips
+      blips.forEach(b => {
+        const bAngle = Math.atan2(b.y - cy, b.x - cx);
+        let diff = ((bAngle - angle) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2);
+        if (diff < 0.15) {
+          b.brightness = 1;
+          b.detected = true;
+        }
+        if (b.detected) {
+          b.brightness *= 0.992;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 4 + b.brightness * 3, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(39, 174, 96, ${b.brightness * 0.9})`;
+          ctx.fill();
+          // Glow
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 8 + b.brightness * 6, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(39, 174, 96, ${b.brightness * 0.2})`;
+          ctx.fill();
+        }
+      });
+
+      // Center dot
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(39, 174, 96, 0.8)';
+      ctx.fill();
+
+      angle += 0.02;
+      radarAnimId = requestAnimationFrame(drawRadar);
+    }
+    drawRadar();
+  }
+
+  /* ═══════════════════════════════════════════
+     PHASE 3: NETWORK DIAGRAM
+     ═══════════════════════════════════════════ */
+  const networkSvg = document.getElementById('network-svg');
+  let networkTransformed = false;
+
+  // Build initial network: single champion
+  function buildNetwork() {
+    networkSvg.innerHTML = `
+      <!-- Links -->
+      <line class="network-link visible" x1="150" y1="110" x2="150" y2="40" id="link-school"/>
+      <line class="network-link" x1="150" y1="110" x2="60" y2="50" id="link-head"/>
+      <line class="network-link" x1="150" y1="110" x2="240" y2="50" id="link-eal"/>
+      <line class="network-link" x1="150" y1="110" x2="70" y2="170" id="link-it"/>
+      <line class="network-link" x1="150" y1="110" x2="230" y2="170" id="link-dept"/>
+      <!-- Nodes -->
+      <circle cx="150" cy="110" r="20" fill="var(--accent-red)" opacity="0.9" class="network-node" id="node-champion"/>
+      <circle cx="150" cy="40" r="12" fill="var(--accent-amber)" opacity="0.6" class="network-node" id="node-school"/>
+      <circle cx="60" cy="50" r="10" fill="var(--accent-green)" opacity="0" class="network-node" id="node-head"/>
+      <circle cx="240" cy="50" r="10" fill="var(--accent-green)" opacity="0" class="network-node" id="node-eal"/>
+      <circle cx="70" cy="170" r="10" fill="var(--accent-green)" opacity="0" class="network-node" id="node-it"/>
+      <circle cx="230" cy="170" r="10" fill="var(--accent-green)" opacity="0" class="network-node" id="node-dept"/>
+      <!-- Labels -->
+      <text x="150" y="145" class="network-label" fill="var(--text-primary)">TEACHER</text>
+      <text x="150" y="25" class="network-label" opacity="0.6">SCHOOL</text>
+      <text x="60" y="38" class="network-label" opacity="0" id="label-head">HEAD</text>
+      <text x="240" y="38" class="network-label" opacity="0" id="label-eal">EAL LEAD</text>
+      <text x="70" y="190" class="network-label" opacity="0" id="label-it">IT ADMIN</text>
+      <text x="230" y="190" class="network-label" opacity="0" id="label-dept">DEPT HEAD</text>
+      <!-- SPOF Warning -->
+      <text x="150" y="205" class="network-label" fill="var(--accent-red)" font-size="10" id="spof-label">SINGLE POINT OF FAILURE</text>
+    `;
+  }
+  buildNetwork();
+
+  document.getElementById('activate-network').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (networkTransformed) return;
+    networkTransformed = true;
+
+    // Reveal additional nodes
+    const delays = [
+      { id: 'node-head', lid: 'label-head', linkId: 'link-head' },
+      { id: 'node-eal', lid: 'label-eal', linkId: 'link-eal' },
+      { id: 'node-it', lid: 'label-it', linkId: 'link-it' },
+      { id: 'node-dept', lid: 'label-dept', linkId: 'link-dept' },
+    ];
+
+    // Change champion node to green
+    setTimeout(() => {
+      document.getElementById('node-champion').setAttribute('fill', 'var(--accent-green)');
+      document.getElementById('spof-label').setAttribute('fill', 'var(--accent-green)');
+      document.getElementById('spof-label').textContent = 'RESILIENT NETWORK';
+    }, 200);
+
+    delays.forEach((d, i) => {
+      setTimeout(() => {
+        document.getElementById(d.id).setAttribute('opacity', '0.8');
+        document.getElementById(d.lid).setAttribute('opacity', '0.8');
+        document.getElementById(d.linkId).classList.add('visible');
+      }, 400 + i * 300);
+    });
+
+    e.target.textContent = 'TRANSFORMED';
+    e.target.style.borderColor = 'var(--accent-green)';
+    e.target.style.color = 'var(--accent-green)';
+  });
+
+  /* ═══════════════════════════════════════════
+     PHASE 4: UK MAP WITH EMAIL FLIGHT
+     ═══════════════════════════════════════════ */
+  const mapSvg = document.getElementById('map-svg');
+  // Simplified UK outline
+  mapSvg.innerHTML = `
+    <path d="M140,380 L130,350 L115,330 L120,300 L110,280 L125,260 L115,240
+             L120,220 L130,200 L125,180 L135,160 L145,140 L140,120
+             L150,100 L160,85 L170,90 L175,80 L168,65 L175,50
+             L185,40 L195,55 L200,45 L210,50 L205,65 L195,70
+             L190,90 L180,100 L185,120 L180,140 L185,155
+             L175,170 L180,190 L175,210 L185,230 L180,250
+             L185,270 L175,290 L180,310 L170,330 L165,350 L155,370 Z"
+          fill="none" stroke="rgba(39,174,96,0.2)" stroke-width="1.5"/>
+    <!-- Source point (HQ) -->
+    <circle cx="170" cy="280" r="5" fill="var(--accent-red)" opacity="0.8">
+      <animate attributeName="r" values="5;8;5" dur="2s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.8;0.4;0.8" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="170" y="296" text-anchor="middle" font-family="var(--font-terminal)" font-size="7" fill="var(--text-dim)">HQ</text>
+  `;
+
+  // Destination schools
+  const schoolLocations = [
+    { x: 150, y: 120, name: 'SCH-001' },
+    { x: 190, y: 160, name: 'SCH-002' },
+    { x: 130, y: 200, name: 'SCH-003' },
+    { x: 175, y: 240, name: 'SCH-004' },
+    { x: 145, y: 310, name: 'SCH-005' },
+    { x: 185, y: 100, name: 'SCH-006' },
+    { x: 160, y: 350, name: 'SCH-007' },
+    { x: 140, y: 270, name: 'SCH-008' },
+  ];
+
+  schoolLocations.forEach((s, i) => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.classList.add('email-dot');
+    g.dataset.idx = i;
+    g.innerHTML = `
+      <circle cx="${s.x}" cy="${s.y}" r="3" fill="var(--accent-green)" opacity="0.7"/>
+      <text x="${s.x}" y="${s.y - 6}" text-anchor="middle" font-family="var(--font-terminal)" font-size="5" fill="var(--text-dim)">${s.name}</text>
+    `;
+    mapSvg.appendChild(g);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', '170');
+    line.setAttribute('y1', '280');
+    line.setAttribute('x2', String(s.x));
+    line.setAttribute('y2', String(s.y));
+    line.setAttribute('stroke', 'rgba(39,174,96,0.15)');
+    line.setAttribute('stroke-width', '0.5');
+    line.setAttribute('stroke-dasharray', '3,3');
+    line.classList.add('email-dot');
+    line.dataset.idx = i;
+    mapSvg.insertBefore(line, mapSvg.firstChild.nextSibling);
+  });
+
+  function revealMapDots() {
+    mapSvg.querySelectorAll('.email-dot').forEach(el => {
+      el.classList.remove('visible');
+      const i = parseInt(el.dataset.idx || '0');
+      setTimeout(() => el.classList.add('visible'), 300 + i * 350);
+    });
+  }
+
+  /* ═══════════════════════════════════════════
+     PHASE 5: PIPELINE WITH GATES
+     ═══════════════════════════════════════════ */
+  const pipelineSvg = document.getElementById('pipeline-svg');
+  const stages = ['PROSPECT', 'ONBOARD', 'ACTIVE', 'RENEW'];
+  const gateLabels = ['QUALITY\nGATE', 'HEALTH\nCHECK', 'VALUE\nREVIEW'];
+
+  pipelineSvg.innerHTML = `
+    <!-- Funnel body -->
+    <rect x="20" y="60" width="360" height="80" rx="4" fill="rgba(26,26,46,0.8)" stroke="var(--border-color)" stroke-width="1"/>
+    <!-- Flow arrow -->
+    <line x1="30" y1="100" x2="370" y2="100" stroke="var(--accent-green)" stroke-width="1" opacity="0.3" stroke-dasharray="4,4"/>
+    ${stages.map((s, i) => `
+      <text x="${60 + i * 90}" y="105" text-anchor="middle" font-family="var(--font-terminal)" font-size="8" fill="var(--text-primary)" letter-spacing="0.05em">${s}</text>
+    `).join('')}
+    ${gateLabels.map((g, i) => {
+      const x = 105 + i * 90;
+      return `
+        <!-- Gate ${i+1} -->
+        <rect x="${x - 1}" y="55" width="2" height="90" fill="var(--accent-red)" opacity="0" class="pipeline-gate" id="gate-${i}">
+          <animate attributeName="opacity" from="0" to="0.8" dur="0.3s" begin="indefinite" fill="freeze" id="gate-anim-${i}"/>
+        </rect>
+        <rect x="${x - 12}" y="50" width="24" height="14" rx="2" fill="var(--accent-red)" opacity="0" class="pipeline-gate-label" id="gate-label-${i}">
+          <animate attributeName="opacity" from="0" to="1" dur="0.3s" begin="indefinite" fill="freeze" id="gate-label-anim-${i}"/>
+        </rect>
+        <text x="${x}" y="${59}" text-anchor="middle" font-family="var(--font-terminal)" font-size="5" fill="white" opacity="0" id="gate-text-${i}">
+          ${g.split('\n')[0]}
+          <animate attributeName="opacity" from="0" to="1" dur="0.3s" begin="indefinite" fill="freeze" id="gate-text-anim-${i}"/>
+        </text>
+      `;
+    }).join('')}
+  `;
+
+  // Auto-animate gates when Phase 5 opens
+  const phase5Observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        for (let i = 0; i < 3; i++) {
+          setTimeout(() => {
+            document.getElementById(`gate-anim-${i}`)?.beginElement();
+            document.getElementById(`gate-label-anim-${i}`)?.beginElement();
+            document.getElementById(`gate-text-anim-${i}`)?.beginElement();
+          }, 400 + i * 500);
+        }
+        phase5Observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.3 });
+  phase5Observer.observe(pipelineSvg);
+
+  /* ═══════════════════════════════════════════
+     PHASE 6: ANIMATED CHARTS
+     ═══════════════════════════════════════════ */
+  function animateCharts() {
+    setTimeout(() => {
+      document.getElementById('chart-bar-current').style.height = '84%';
+      document.getElementById('chart-bar-target').style.height = '15%';
+      document.getElementById('chart-save-current').style.height = '10%';
+      document.getElementById('chart-save-target').style.height = '60%';
+      document.getElementById('chart-nrr-current').style.height = '72%';
+      document.getElementById('chart-nrr-target').style.height = '95%';
+    }, 300);
+  }
+
+  /* ═══════════════════════════════════════════
+     KPI FLIP CARDS
+     ═══════════════════════════════════════════ */
+  document.querySelectorAll('.kpi-card').forEach(card => {
+    card.addEventListener('click', () => {
+      card.classList.toggle('flipped');
+    });
+  });
+
+  /* ═══════════════════════════════════════════
+     SELF-DESTRUCT SEQUENCE
+     ═══════════════════════════════════════════ */
+  // Self-destruct only triggers when presenter navigates to slide 10 via keyboard
+
+  function runSelfDestruct() {
+    var countdownEl = document.getElementById('destruct-countdown');
+    var messageEl = document.getElementById('destruct-message');
+    var canvas = document.getElementById('destruct-canvas');
+    var ctx = canvas.getContext('2d');
+    var count = 5;
+
+    // Show first number immediately
+    countdownEl.textContent = count;
+
+    var interval = setInterval(function() {
+      count--;
+      if (count > 0) {
+        countdownEl.textContent = count;
+        if (count <= 2) {
+          countdownEl.style.color = '#ff0000';
+          countdownEl.style.textShadow = '0 0 60px rgba(255,0,0,0.8)';
+        }
+      } else {
+        clearInterval(interval);
+        countdownEl.textContent = '';
+        triggerExplosion(canvas, ctx, messageEl);
+      }
+    }, 1000);
+  }
+
+  function triggerExplosion(canvas, ctx, messageEl) {
+    canvas.width = window.innerWidth * 2;
+    canvas.height = window.innerHeight * 2;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    canvas.classList.add('active');
+
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const particles = [];
+
+    for (let i = 0; i < 150; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 3 + Math.random() * 12;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 3,
+        size: 2 + Math.random() * 6,
+        life: 1,
+        decay: 0.008 + Math.random() * 0.015,
+        color: ['#c0392b', '#e74c3c', '#f39c12', '#e67e22', '#ff6b6b'][Math.floor(Math.random() * 5)]
+      });
+    }
+
+    // Flash white
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    let frame = 0;
+    function animateExplosion() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      frame++;
+
+      // Fade background
+      if (frame < 10) {
+        ctx.fillStyle = `rgba(255,255,255,${0.9 - frame * 0.09})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      let alive = false;
+      particles.forEach(p => {
+        if (p.life <= 0) return;
+        alive = true;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15;
+        p.life -= p.decay;
+
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      if (alive) {
+        requestAnimationFrame(animateExplosion);
+      } else {
+        canvas.classList.remove('active');
+        document.getElementById('destruct-text').style.display = 'none';
+        messageEl.classList.add('visible');
+      }
+    }
+    requestAnimationFrame(animateExplosion);
+  }
+
+  /* ═══════════════════════════════════════════
+     WEB AUDIO API — TENSION MUSIC
+     ═══════════════════════════════════════════ */
+  let audioNodes = {};
+
+  function createAudio() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var master = audioCtx.createGain();
+    master.gain.value = 0.22;
+    master.connect(audioCtx.destination);
+
+    // --- MI Theme constants ---
+    var BPM = 168;
+    var eighth = 60 / BPM / 2;            // ~0.179s
+    var barLen = eighth * 10;              // 5/4 time = 10 eighths per bar
+    var Bb1 = 58.27, Bb2 = 116.54, Bb3 = 233.08;
+    var Bb4 = 466.16, Db5 = 554.37, D5 = 587.33;
+    var Eb5 = 622.25, E5 = 659.25, F5 = 698.46;
+
+    // Helper: play a synth note
+    function note(freq, time, dur, vol, wave) {
+      var o = audioCtx.createOscillator();
+      o.type = wave || 'sawtooth';
+      o.frequency.value = freq;
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(0, time);
+      g.gain.linearRampToValueAtTime(vol, time + 0.008);
+      g.gain.setValueAtTime(vol * 0.7, time + dur * 0.5);
+      g.gain.linearRampToValueAtTime(0, time + dur);
+      var f = audioCtx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 1800;
+      o.connect(f); f.connect(g); g.connect(master);
+      o.start(time); o.stop(time + dur + 0.05);
+    }
+
+    // Helper: hi-hat noise burst
+    function hat(time, vol) {
+      var len = Math.floor(audioCtx.sampleRate * 0.03);
+      var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var s = audioCtx.createBufferSource();
+      s.buffer = buf;
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(vol, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + 0.025);
+      var f = audioCtx.createBiquadFilter();
+      f.type = 'highpass'; f.frequency.value = 9000;
+      s.connect(f); f.connect(g); g.connect(master);
+      s.start(time); s.stop(time + 0.04);
+    }
+
+    // Schedule one full loop (8 bars of 5/4)
+    function scheduleLoop() {
+      var t0 = audioCtx.currentTime + 0.05;
+
+      for (var b = 0; b < 8; b++) {
+        var bs = t0 + b * barLen;
+
+        // ── Bass ostinato: the iconic MI rhythm ──
+        // Pattern: hit-hit-rest-hit-hit-rest-hit-hit-rest-hit
+        var bassHits = [0, 1, 3, 4, 6, 7, 9];
+        for (var i = 0; i < bassHits.length; i++) {
+          note(Bb2, bs + bassHits[i] * eighth, eighth * 0.7, 0.22, 'sawtooth');
+          note(Bb1, bs + bassHits[i] * eighth, eighth * 0.7, 0.10, 'sine');
+        }
+
+        // ── Hi-hat on every eighth ──
+        for (var h = 0; h < 10; h++) {
+          hat(bs + h * eighth, 0.035);
+        }
+
+        // ── Melody: bars 3-4 and 7-8 (repeats) ──
+        if (b === 2 || b === 6) {
+          // Bb - Db - Bb - D (ascending tension)
+          note(Bb4, bs,                eighth * 1.8, 0.13, 'square');
+          note(Db5, bs + eighth * 2,   eighth * 1.8, 0.13, 'square');
+          note(Bb4, bs + eighth * 5,   eighth * 1.8, 0.13, 'square');
+          note(D5,  bs + eighth * 7,   eighth * 2.5, 0.14, 'square');
+        }
+        if (b === 3 || b === 7) {
+          // Bb - Eb - E - F (chromatic climb to resolution)
+          note(Bb4, bs,                eighth * 1.8, 0.13, 'square');
+          note(Eb5, bs + eighth * 2,   eighth * 1.2, 0.13, 'square');
+          note(E5,  bs + eighth * 3.5, eighth * 1.2, 0.15, 'square');
+          note(F5,  bs + eighth * 5,   eighth * 3,   0.17, 'square');
+        }
+
+        // ── Accent hits on beats 1 and 4 ──
+        if (b % 2 === 0) {
+          note(Bb3, bs, eighth * 0.5, 0.06, 'triangle');
+          note(Bb3, bs + eighth * 6, eighth * 0.5, 0.06, 'triangle');
+        }
+      }
+
+      // Reschedule before current loop ends
+      setTimeout(scheduleLoop, (barLen * 8 - 0.3) * 1000);
+    }
+
+    // Continuous sub-bass drone with LFO pulse
+    var sub = audioCtx.createOscillator();
+    sub.type = 'sine'; sub.frequency.value = Bb1;
+    var subG = audioCtx.createGain(); subG.gain.value = 0.07;
+    var lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.3;
+    var lfoG = audioCtx.createGain(); lfoG.gain.value = 0.04;
+    lfo.connect(lfoG); lfoG.connect(subG.gain);
+    sub.connect(subG); subG.connect(master);
+    sub.start(); lfo.start();
+
+    scheduleLoop();
+    audioNodes = { sub: sub, lfo: lfo, master: master };
+  }
+
+  audioBtn.addEventListener('click', () => {
+    if (!audioPlaying) {
+      if (!audioCtx) createAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioBtn.textContent = 'AUDIO: ON';
+      audioBtn.classList.add('playing');
+      audioPlaying = true;
+    } else {
+      if (audioCtx) audioCtx.suspend();
+      audioBtn.textContent = 'AUDIO: OFF';
+      audioBtn.classList.remove('playing');
+      audioPlaying = false;
+    }
+  });
+
+  /* ═══════════════════════════════════════════
+     SMOOTH SCROLL NAV
+     ═══════════════════════════════════════════ */
+  document.querySelectorAll('.nav-tabs a').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  /* ═══════════════════════════════════════════
+     PRESENTATION KEYBOARD NAVIGATION
+     ═══════════════════════════════════════════ */
+  const slideEls = [
+    document.getElementById('mission-header'),
+    document.getElementById('intel'),
+    ...document.querySelectorAll('.phase-node'),
+    document.getElementById('scoreboard'),
+    document.getElementById('self-destruct')
+  ];
+  let curSlide = 0;
+  const totalSlides = slideEls.length;
+  const pBar = document.getElementById('progress-bar');
+  const sCounter = document.getElementById('slide-counter');
+  const hints = document.getElementById('key-hints');
+
+  function goSlide(idx) {
+    if (idx < 0 || idx >= totalSlides) return;
+    curSlide = idx;
+    const t = slideEls[idx];
+
+    // Auto-expand phase cards when navigating into phases
+    const pc = t.querySelector && t.querySelector('.phase-card');
+    if (pc) {
+      if (radarAnimId) { cancelAnimationFrame(radarAnimId); radarAnimId = null; }
+
+      // Kill transitions so card swap is instant — layout settles immediately
+      var details = document.querySelectorAll('.phase-detail');
+      details.forEach(function(d) { d.style.transition = 'none'; });
+
+      document.querySelectorAll('.phase-card').forEach(c => {
+        c.classList.remove('active');
+        const d = c.closest('.phase-node').querySelector('.phase-dot');
+        d.style.background = '';
+        d.style.boxShadow = '';
+      });
+      pc.classList.add('active');
+      const dot = t.querySelector('.phase-dot');
+      if (dot) {
+        dot.style.background = 'var(--accent-red)';
+        dot.style.boxShadow = '0 0 15px rgba(192,57,43,0.6)';
+      }
+      const pn = pc.dataset.phase;
+      if (pn === '2') startRadar();
+      if (pn === '4') revealMapDots();
+      if (pn === '6') animateCharts();
+
+      // Force reflow so layout is final, then restore transitions
+      void t.offsetHeight;
+      details.forEach(function(d) { d.style.transition = ''; });
+    }
+
+    // Trigger self-destruct only when presenter arrives at that slide
+    if (t.id === 'self-destruct' && !destructTriggered) {
+      destructTriggered = true;
+      setTimeout(runSelfDestruct, 400);
+    }
+
+    // Scroll — layout is settled, position is accurate
+    if (t.id === 'mission-header') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    syncUI();
+  }
+
+  function syncUI() {
+    var pct = ((curSlide + 1) / totalSlides) * 100;
+    pBar.style.width = pct + '%';
+    sCounter.textContent = (curSlide + 1) + ' / ' + totalSlides;
+  }
+
+  document.addEventListener('keydown', function(e) {
+    // Blur any focused button so arrow keys always work after clicking ACTIVATE etc.
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      document.activeElement.blur();
+    }
+
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+      case 'PageDown':
+      case ' ':
+        e.preventDefault();
+        goSlide(curSlide + 1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+      case 'PageUp':
+        e.preventDefault();
+        goSlide(curSlide - 1);
+        break;
+      case 'f':
+      case 'F':
+        try {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(function(){});
+          } else {
+            document.exitFullscreen();
+          }
+        } catch(err) {}
+        break;
+      case '?':
+        hints.classList.toggle('visible');
+        break;
+    }
+  });
+
+  syncUI();
+
+})();
+</script>
+</body>
+</html>
